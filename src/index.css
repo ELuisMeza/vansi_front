@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+@theme {
+  /* Rojo vino: legible, oscuro pero no apagado */
+  --color-wine-50: #fdf5f6;
+  --color-wine-100: #fce8ec;
+  --color-wine-200: #f9d0d8;
+  --color-wine-300: #f0a8b6;
+  --color-wine-400: #e0788c;
+  --color-wine-500: #c94d65;
+  --color-wine-600: #a63b52;
+  --color-wine-700: #8b3346;
+  --color-wine-800: #742c3c;
+  --color-wine-900: #632634;
+  --color-wine-950: #3a151a;
+}
+
+body {
+  @apply antialiased text-stone-800;
+}
