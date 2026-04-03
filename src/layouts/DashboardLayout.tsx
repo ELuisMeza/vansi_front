@@ -1,5 +1,8 @@
+
 import { NavLink, Outlet } from 'react-router-dom'
+import { EnglishAgentSetupModal } from '../components/EnglishAgentSetupModal'
 import { useAuthStore } from '../store/authStore'
+import { useGetConfig } from '../hooks/useGetConfig'
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   [
@@ -13,9 +16,11 @@ export function DashboardLayout() {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
 
+  const { englishAgentChecking, englishAgentHasConfig, markEnglishAgentConfigured } = useGetConfig()
+
   return (
-    <div className="flex min-h-screen gap-4 bg-gradient-to-br from-wine-50/70 via-stone-50 to-amber-50/20 p-4 md:min-h-[100dvh] md:p-5">
-      <aside className="flex w-[15.5rem] shrink-0 flex-col overflow-hidden rounded-3xl border border-stone-200/90 bg-white/95 shadow-md shadow-stone-200/50 backdrop-blur-sm">
+    <div className="flex min-h-screen gap-4 bg-linear-to-br from-wine-50/70 via-stone-50 to-amber-50/20 p-4 md:min-h-dvh md:p-5">
+      <aside className="flex w-62 shrink-0 flex-col overflow-hidden rounded-3xl border border-stone-200/90 bg-white/95 shadow-md shadow-stone-200/50 backdrop-blur-sm">
         <div className="border-b border-stone-100 px-4 py-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-wine-600">
             Vansi
@@ -48,6 +53,22 @@ export function DashboardLayout() {
       <main className="min-w-0 flex-1 overflow-hidden rounded-3xl border border-stone-200/90 bg-white/95 shadow-md shadow-stone-200/50 backdrop-blur-sm">
         <Outlet />
       </main>
+
+      {englishAgentChecking ? (
+        <div
+          className="fixed inset-0 z-90 flex items-center justify-center bg-stone-900/40 backdrop-blur-[2px]"
+          role="status"
+          aria-live="polite"
+          aria-busy="true"
+        >
+          <p className="rounded-2xl border border-stone-200 bg-white/95 px-5 py-3 text-sm text-stone-600 shadow-lg">
+            Cargando…
+          </p>
+        </div>
+      ) : null}
+      {!englishAgentChecking && !englishAgentHasConfig ? (
+        <EnglishAgentSetupModal onConfigured={markEnglishAgentConfigured} />
+      ) : null}
     </div>
   )
 }

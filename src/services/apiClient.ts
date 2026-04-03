@@ -8,7 +8,7 @@ if (!base) {
 
 /** Instancia axios: base URL del API y cookies httpOnly (`withCredentials: true`). */
 export const apiClient = axios.create({
-  baseURL: base,
+  baseURL: `${base}/api/v1`,
   withCredentials: true,
 })
 

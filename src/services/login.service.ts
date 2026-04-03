@@ -7,7 +7,7 @@ export async function login(
 ): Promise<AuthServiceResult> {
   try {
     const { data } = await apiClient.post<AuthSuccessResponse>(
-      '/api/v1/auth/login',
+      '/auth/login',
       {
         email,
         password,
@@ -27,7 +27,7 @@ export async function register(
 ): Promise<AuthServiceResult> {
   try {
     const { data } = await apiClient.post<AuthSuccessResponse>(
-      '/api/v1/auth/register',
+      '/auth/register',
       {
         email,
         password,
