@@ -34,7 +34,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-linear-to-br from-wine-50/80 via-stone-50 to-amber-50/30 px-4 py-10">
+    <div className="flex h-dvh max-h-dvh min-h-0 items-center justify-center overflow-y-auto bg-linear-to-br from-wine-50/80 via-stone-50 to-amber-50/30 px-4 py-10">
       <div className="w-full max-w-sm rounded-3xl border border-stone-200/90 bg-white/95 p-8 shadow-lg shadow-stone-200/60 backdrop-blur-sm">
         <h1 className="text-xl font-semibold text-stone-900">Iniciar sesión</h1>
         <p className="mt-1 text-sm text-stone-600">

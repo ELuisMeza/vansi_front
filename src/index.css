@@ -15,6 +15,17 @@
   --color-wine-950: #3a151a;
 }
 
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+#root {
+  height: 100%;
+  min-height: 100dvh;
+}
+
 body {
   @apply antialiased text-stone-800;
 }

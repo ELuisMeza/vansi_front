@@ -1,8 +1,13 @@
 import type {
+  EnglishAgentChatCreated,
+  EnglishAgentChatMessagesPageResponse,
+  EnglishAgentChatRequest,
+  EnglishAgentChatResponse,
   EnglishAgentConfigGetResponse,
   EnglishAgentConfigUpdate,
   EnglishAgentOptionsResponse,
 } from '../types/englishAgent.types'
+import axios from 'axios'
 import { apiClient, messageFromApiError } from './apiClient'
 
 const baseUrl = '/english-agent'
@@ -34,6 +39,50 @@ export const englishAgentService = {
     try {
       await apiClient.post(`${baseUrl}/config`, body)
       return { state: true as const }
+    } catch (error: unknown) {
+      return { state: false as const, error: messageFromApiError(error) }
+    }
+  },
+
+  sendChat: async (body: EnglishAgentChatRequest) => {
+    try {
+      const { data } = await apiClient.post<EnglishAgentChatResponse>(
+        `${baseUrl}/chat`,
+        body,
+      )
+      return { state: true as const, data }
+    } catch (error: unknown) {
+      return { state: false as const, error: messageFromApiError(error) }
+    }
+  },
+
+  listChats: async (signal?: AbortSignal) => {
+    try {
+      const { data } = await apiClient.get<EnglishAgentChatCreated[]>(
+        `${baseUrl}/chats`,
+        { signal },
+      )
+      return { state: true as const, data }
+    } catch (error: unknown) {
+      if (axios.isCancel(error)) {
+        return { state: 'aborted' as const }
+      }
+      return { state: false as const, error: messageFromApiError(error) }
+    }
+  },
+
+  getChatMessages: async (
+    chatId: string,
+    params: { page?: number; pageSize?: number } = {},
+  ) => {
+    try {
+      const page = params.page ?? 1
+      const pageSize = params.pageSize ?? 50
+      const { data } = await apiClient.get<EnglishAgentChatMessagesPageResponse>(
+        `${baseUrl}/chats/${encodeURIComponent(chatId)}/messages`,
+        { params: { page, pageSize } },
+      )
+      return { state: true as const, data }
     } catch (error: unknown) {
       return { state: false as const, error: messageFromApiError(error) }
     }

@@ -37,3 +37,39 @@ export interface EnglishAgentConfigUpdate {
   conversation_tone: string
   extra_preferences?: string | null
 }
+
+export interface EnglishAgentChatRequest {
+  chatId?: string | null
+  message: string
+}
+
+export interface EnglishAgentChatCreated {
+  chatId: string
+  topic: string
+  createdAt: string
+}
+
+export interface EnglishAgentChatResponse extends EnglishAgentChatMessagePublic {
+  chat?: EnglishAgentChatCreated | null
+}
+
+export type EnglishAgentChatMessageSender = 'user' | 'agent'
+
+export interface EnglishAgentChatMessagePublic {
+  id: string
+  sender: EnglishAgentChatMessageSender
+  content: string
+  sentAt: string
+}
+
+export interface EnglishAgentChatMessagesPageResponse {
+  messages: EnglishAgentChatMessagePublic[]
+  total: number
+  page: number
+  pageSize: number
+  hasNext: boolean
+}
+
+export type LoadStateChats = 'idle' | 'loading' | 'error'
+
+export const SIZE_MESSAGES = 50
