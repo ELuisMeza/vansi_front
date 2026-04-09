@@ -51,6 +51,9 @@ export interface EnglishAgentChatCreated {
 
 export interface EnglishAgentChatResponse extends EnglishAgentChatMessagePublic {
   chat?: EnglishAgentChatCreated | null
+  /** MP3 en base64 si el servidor devolvió audio del agente (`includeAgentAudio`). */
+  contentAudioBase64?: string | null
+  contentAudioMimeType?: string | null
 }
 
 export type EnglishAgentChatMessageSender = 'user' | 'agent'

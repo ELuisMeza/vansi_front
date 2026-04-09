@@ -56,6 +56,39 @@ export const englishAgentService = {
     }
   },
 
+  /** Chat por voz */
+  sendChatForm: async (params: {
+    audio: Blob
+    fileName?: string
+    chatId?: string | null
+    includeAgentAudio?: boolean
+  }) => {
+    try {
+      const form = new FormData()
+      const name =
+        params.fileName ??
+        (params.audio.type.includes('webm')
+          ? 'recording.webm'
+          : params.audio.type.includes('mp4')
+            ? 'recording.mp4'
+            : 'recording.webm')
+      form.append('audio', params.audio, name)
+      if (params.chatId) {
+        form.append('chatId', params.chatId)
+      }
+      if (params.includeAgentAudio) {
+        form.append('includeAgentAudio', 'true')
+      }
+      const { data } = await apiClient.post<EnglishAgentChatResponse>(
+        `${baseUrl}/chat/form`,
+        form,
+      )
+      return { state: true as const, data }
+    } catch (error: unknown) {
+      return { state: false as const, error: messageFromApiError(error) }
+    }
+  },
+
   listChats: async (signal?: AbortSignal) => {
     try {
       const { data } = await apiClient.get<EnglishAgentChatCreated[]>(

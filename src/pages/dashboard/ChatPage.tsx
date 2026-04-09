@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useMemo, useEffect, useRef, useState } from 'react'
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { SIZE_MESSAGES, type EnglishAgentChatMessagePublic } from '../../types/englishAgent.types'
 import type { DashboardOutletContext } from '../../layouts/DashboardLayout'
 import { englishAgentService } from '../../services/englishAgent.service'
 import { useGetMessages } from '../../hooks/useGetMessages'
+import { useVoiceChatSession } from '../../hooks/useVoiceChatSession'
 import { createIdTemp } from '../../utils/createIdTemp'
 import { nowUtcIso } from '../../utils/formatDate'
+import { fileNameForAudioBlob, isVoiceChatSupported } from '../../utils/webSpeech'
+import { sortMessagesOldestFirst } from '../../utils/orderData'
+import { VoiceConversationPanel } from '../../components/VoiceConversationPanel'
+import { MicIcon } from 'lucide-react'
 
 export function ChatPage() {
   const { addOrUpdateChat } = useOutletContext<DashboardOutletContext>()
@@ -29,7 +34,10 @@ export function ChatPage() {
   const [nextOlderPage, setNextOlderPage] = useState<number | null>(null)
   const [loadingOlder, setLoadingOlder] = useState(false)
 
-  useEffect(() => { 
+  const [voiceMode, setVoiceMode] = useState(false)
+  const voiceSupported = useMemo(() => isVoiceChatSupported(), [])
+
+  useEffect(() => {
     if (!routeChatId) {
       setMessages([])
       setSendError(null)
@@ -79,29 +87,104 @@ export function ChatPage() {
     if (box) box.scrollTop = box.scrollHeight
   }, [])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const text = input.trim()
-    if (!text || sending) return
+  const sendUserMessage = useCallback(
+    async (text: string) => {
+      const t = text.trim()
+      if (!t) {
+        return { ok: false as const, error: 'Mensaje vacío.' }
+      }
+      if (sending) {
+        return {
+          ok: false as const,
+          error: 'Espera a que termine el envío anterior.',
+        }
+      }
 
-    setSendError(null)
-    setInput('')
-    const userLine: EnglishAgentChatMessagePublic = {
-      id: createIdTemp(),
-      sender: 'user',
-      content: text,
-      sentAt: nowUtcIso(),
-    }
-    setMessages((prev) => [...prev, userLine])
-    setSending(true)
-    requestAnimationFrame(scrollToBottom)
+      setSendError(null)
+      const userLine: EnglishAgentChatMessagePublic = {
+        id: createIdTemp(),
+        sender: 'user',
+        content: t,
+        sentAt: nowUtcIso(),
+      }
+      setMessages((prev) => [...prev, userLine])
+      setSending(true)
+      requestAnimationFrame(scrollToBottom)
 
-    const res = await englishAgentService.sendChat({
+      const res = await englishAgentService.sendChat({
+        chatId,
+        message: t,
+      })
+
+      if (res.state) {
+        const created = res.data.chat
+        if (created?.chatId) {
+          addOrUpdateChat(created)
+          if (!routeChatId) {
+            skipNextResetForChatIdRef.current = created.chatId
+            navigate(`/dashboard/chat/${created.chatId}`, { replace: true })
+          }
+        }
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: res.data.id,
+            sender: res.data.sender,
+            content: res.data.content,
+            sentAt: res.data.sentAt,
+          },
+        ])
+        setSending(false)
+        requestAnimationFrame(scrollToBottom)
+        return { ok: true as const, reply: res.data.content }
+      }
+
+      const err =
+        res.error ??
+        'No se pudo enviar el mensaje. Comprueba la configuración del agente o inténtalo de nuevo.'
+      setSendError(err)
+      setSending(false)
+      requestAnimationFrame(scrollToBottom)
+      return { ok: false as const, error: err }
+    },
+    [
+      sending,
       chatId,
-      message: text,
-    })
+      addOrUpdateChat,
+      routeChatId,
+      navigate,
+      scrollToBottom,
+    ],
+  )
 
-    if (res.state) {
+  const sendAudioBlob = useCallback(
+    async (blob: Blob) => {
+      if (sending) {
+        return {
+          ok: false as const,
+          error: 'Espera a que termine el envío anterior.',
+        }
+      }
+
+      setSendError(null)
+      setSending(true)
+
+      const res = await englishAgentService.sendChatForm({
+        audio: blob,
+        fileName: fileNameForAudioBlob(blob),
+        chatId: chatId ?? undefined,
+        includeAgentAudio: true,
+      })
+
+      if (!res.state) {
+        const err =
+          res.error ??
+          'No se pudo enviar el audio. Comprueba la configuración del agente o inténtalo de nuevo.'
+        setSendError(err)
+        setSending(false)
+        return { ok: false as const, error: err }
+      }
+
       const created = res.data.chat
       if (created?.chatId) {
         addOrUpdateChat(created)
@@ -110,24 +193,80 @@ export function ChatPage() {
           navigate(`/dashboard/chat/${created.chatId}`, { replace: true })
         }
       }
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: res.data.id,
-          sender: res.data.sender,
-          content: res.data.content,
-          sentAt: res.data.sentAt,
-        }
-      ])
-    } else {
-      setSendError(
-        res.error ??
-          'No se pudo enviar el mensaje. Comprueba la configuración del agente o inténtalo de nuevo.',
-      )
-    }
 
-    setSending(false)
-    requestAnimationFrame(scrollToBottom)
+      const targetChatId = created?.chatId ?? routeChatId ?? chatId
+      if (targetChatId) {
+        const sync = await englishAgentService.getChatMessages(targetChatId, {
+          page: 1,
+          pageSize: SIZE_MESSAGES,
+        })
+        if (sync.state) {
+          setMessages(sortMessagesOldestFirst(sync.data.messages))
+          setNextOlderPage(sync.data.hasNext ? 2 : null)
+          setHistoryError(null)
+          setHistoryStatus('loaded')
+        } else {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: res.data.id,
+              sender: res.data.sender,
+              content: res.data.content,
+              sentAt: res.data.sentAt,
+            },
+          ])
+        }
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: res.data.id,
+            sender: res.data.sender,
+            content: res.data.content,
+            sentAt: res.data.sentAt,
+          },
+        ])
+      }
+
+      setSending(false)
+      requestAnimationFrame(scrollToBottom)
+
+      return {
+        ok: true as const,
+        reply: res.data.content,
+        contentAudioBase64: res.data.contentAudioBase64 ?? undefined,
+        contentAudioMimeType: res.data.contentAudioMimeType ?? undefined,
+      }
+    },
+    [
+      sending,
+      chatId,
+      routeChatId,
+      addOrUpdateChat,
+      navigate,
+      scrollToBottom,
+    ],
+  )
+
+  const { phase: voicePhase, sessionError: voiceSessionError, finishSpeaking } =
+    useVoiceChatSession({
+      active: voiceMode && voiceSupported,
+      sendAudioBlob,
+    })
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const text = input.trim()
+    if (!text || sending || voiceMode) return
+
+    setInput('')
+    await sendUserMessage(text)
+  }
+
+  const toggleVoiceMode = () => {
+    if (!voiceSupported) return
+    setSendError(null)
+    setVoiceMode((v) => !v)
   }
 
   const isNewConversation = !chatId
@@ -145,6 +284,13 @@ export function ChatPage() {
     messages.length === 0 &&
     !sending
 
+  const inputDisabled =
+    sending || showHistoryLoading || showHistoryError || voiceMode
+  const micDisabled = showHistoryLoading || showHistoryError || !voiceSupported
+
+  const showVoicePanel =
+    voiceMode && voiceSupported && !showHistoryLoading && !showHistoryError
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-4 md:p-6">
@@ -152,7 +298,18 @@ export function ChatPage() {
           ref={listRef}
           className="ea-scroll-invisible min-h-0 flex-1 overflow-y-auto rounded-3xl border border-stone-100 bg-stone-50/80 shadow-inner shadow-stone-100"
         >
-          {showEmptyNewChatHint ? (
+          {showVoicePanel ? (
+            <VoiceConversationPanel
+              phase={voicePhase}
+              sessionError={voiceSessionError}
+              apiError={sendError}
+              onSendRecording={finishSpeaking}
+              onExit={() => {
+                setVoiceMode(false)
+                requestAnimationFrame(scrollToBottom)
+              }}
+            />
+          ) : showEmptyNewChatHint ? (
             <div className="flex min-h-full w-full flex-col items-center justify-center px-6 py-12 text-center">
               <p className="max-w-md text-base font-medium leading-relaxed text-stone-700">
                 Da el primer paso: escribe en inglés y empieza a conversar.
@@ -215,36 +372,66 @@ export function ChatPage() {
             </div>
           )}
         </div>
-        {sendError ? (
+        {sendError && !showVoicePanel ? (
           <p className="shrink-0 text-sm text-red-600" role="alert">
             {sendError}
           </p>
         ) : null}
         <form
-          className="flex shrink-0 flex-col gap-3 sm:flex-row"
+          className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-stretch"
           onSubmit={handleSubmit}
         >
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Escribe un mensaje…"
-            disabled={sending || showHistoryLoading || showHistoryError}
+            placeholder={
+              voiceMode
+                ? 'Modo voz activo — usa el micrófono'
+                : 'Escribe un mensaje…'
+            }
+            disabled={inputDisabled}
             maxLength={12000}
             className="min-w-0 flex-1 rounded-2xl border border-stone-200 bg-stone-50/90 px-5 py-3.5 text-sm text-stone-900 outline-none ring-wine-400/20 transition-shadow placeholder:text-stone-400 focus:border-wine-300 focus:bg-white focus:ring-2 disabled:opacity-60"
           />
-          <button
-            type="submit"
-            disabled={
-              sending ||
-              !input.trim() ||
-              showHistoryLoading ||
-              showHistoryError
-            }
-            className="shrink-0 rounded-2xl bg-wine-600 px-6 py-3.5 text-sm font-medium text-white shadow-sm shadow-wine-300/35 transition-colors hover:bg-wine-500 disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
-          >
-            Enviar
-          </button>
+          <div className="flex shrink-0 gap-2 sm:items-stretch">
+            <button
+              type="button"
+              aria-pressed={voiceMode}
+              aria-label={
+                voiceMode ? 'Desactivar conversación por voz' : 'Activar conversación por voz'
+              }
+              title={
+                !voiceSupported
+                  ? 'Tu navegador no admite grabación de voz (HTTPS y un navegador reciente)'
+                  : voiceMode
+                    ? 'Salir del modo voz'
+                    : 'Modo voz: conversación con micrófono'
+              }
+              disabled={micDisabled}
+              onClick={toggleVoiceMode}
+              className={`flex min-h-12 min-w-12 items-center justify-center rounded-2xl border text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                voiceMode
+                  ? 'border-wine-600 bg-wine-600 text-white shadow-sm shadow-wine-300/35 hover:bg-wine-500'
+                  : 'border-stone-200 bg-white text-wine-700 hover:border-wine-200 hover:bg-wine-50'
+              }`}
+            >
+              <MicIcon className="h-6 w-6" />
+            </button>
+            <button
+              type="submit"
+              disabled={
+                sending ||
+                !input.trim() ||
+                showHistoryLoading ||
+                showHistoryError ||
+                voiceMode
+              }
+              className="min-h-12 shrink-0 rounded-2xl bg-wine-600 px-6 py-3.5 text-sm font-medium text-white shadow-sm shadow-wine-300/35 transition-colors hover:bg-wine-500 disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
+            >
+              Enviar
+            </button>
+          </div>
         </form>
       </div>
     </div>
