@@ -43,13 +43,5 @@ export function buildEnglishAgentConfigUpdate(
     conversation_tone: toneId,
   }
 
-  const extraId = selections.extraPreferenceHints
-  if (extraId) {
-    if (!findChoice(steps, 'extraPreferenceHints', extraId)) {
-      return { ok: false, error: 'Preferencia adicional inválida.' }
-    }
-    payload.extra_preferences = extraId
-  }
-
   return { ok: true, payload }
 }

@@ -35,7 +35,6 @@ export interface EnglishAgentConfigUpdate {
   cefr_levels: string
   learning_objective: string
   conversation_tone: string
-  extra_preferences?: string | null
 }
 
 export interface EnglishAgentChatRequest {
