@@ -1,11 +1,13 @@
-import type {
-  EnglishAgentChatCreated,
-  EnglishAgentChatMessagesPageResponse,
-  EnglishAgentChatRequest,
-  EnglishAgentChatResponse,
-  EnglishAgentConfigGetResponse,
-  EnglishAgentConfigUpdate,
-  EnglishAgentOptionsResponse,
+import {
+  LEARNER_ERRORS_PAGE_SIZE,
+  type EnglishAgentChatCreated,
+  type EnglishAgentChatMessagesPageResponse,
+  type EnglishAgentChatRequest,
+  type EnglishAgentChatResponse,
+  type EnglishAgentConfigGetResponse,
+  type EnglishAgentConfigUpdate,
+  type EnglishAgentLearnerErrorsPageResponse,
+  type EnglishAgentOptionsResponse,
 } from '../types/englishAgent.types'
 import axios from 'axios'
 import { apiClient, messageFromApiError } from './apiClient'
@@ -113,6 +115,21 @@ export const englishAgentService = {
       const pageSize = params.pageSize ?? 50
       const { data } = await apiClient.get<EnglishAgentChatMessagesPageResponse>(
         `${baseUrl}/chats/${encodeURIComponent(chatId)}/messages`,
+        { params: { page, pageSize } },
+      )
+      return { state: true as const, data }
+    } catch (error: unknown) {
+      return { state: false as const, error: messageFromApiError(error) }
+    }
+  },
+
+  getLearnerErrors: async (params: { page?: number; pageSize?: number } = {}) => {
+    try {
+      const page = Math.max(1, params.page ?? 1)
+      const rawSize = params.pageSize ?? LEARNER_ERRORS_PAGE_SIZE
+      const pageSize = Math.min(100, Math.max(1, rawSize))
+      const { data } = await apiClient.get<EnglishAgentLearnerErrorsPageResponse>(
+        `${baseUrl}/learner-errors`,
         { params: { page, pageSize } },
       )
       return { state: true as const, data }

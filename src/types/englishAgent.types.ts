@@ -72,6 +72,36 @@ export interface EnglishAgentChatMessagesPageResponse {
   hasNext: boolean
 }
 
+export type EnglishAgentLearnerErrorMessageSource = 'text' | 'voice'
+
+export interface EnglishAgentLearnerErrorIssue {
+  type: string
+  original: string
+  correction: string
+  hint: string
+}
+
+export interface EnglishAgentLearnerErrorItem {
+  id: string
+  chatId: string
+  messageSource: EnglishAgentLearnerErrorMessageSource
+  userMessage: string
+  issues: EnglishAgentLearnerErrorIssue[]
+  rewritten: string
+  createdAt: string
+}
+
+export interface EnglishAgentLearnerErrorsPageResponse {
+  items: EnglishAgentLearnerErrorItem[]
+  total: number
+  page: number
+  pageSize: number
+  hasNext: boolean
+}
+
 export type LoadStateChats = 'idle' | 'loading' | 'error'
 
 export const SIZE_MESSAGES = 50
+
+/** Paginación por defecto del listado de errores del estudiante. */
+export const LEARNER_ERRORS_PAGE_SIZE = 20

@@ -40,7 +40,7 @@ export function SignupPage() {
       <div className="w-full max-w-sm rounded-3xl border border-stone-200/90 bg-white/95 p-8 shadow-lg shadow-stone-200/60 backdrop-blur-sm">
         <h1 className="text-xl font-semibold text-stone-900">Crear cuenta</h1>
         <p className="mt-1 text-sm text-stone-600">
-          Regístrate para usar el chat y el historial.
+          Regístrate para usar el chat y ver tus errores corregidos.
         </p>
         {error ? (
           <p

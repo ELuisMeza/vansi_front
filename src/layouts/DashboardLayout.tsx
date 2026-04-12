@@ -43,10 +43,10 @@ export function DashboardLayout() {
           <nav className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden p-3">
             <SidebarChatsAccordion chats={chats} chatsLoadState={chatsLoadState} chatsError={chatsError} loadChats={loadChats} />
             <NavLink
-              to="/dashboard/historial"
+              to="/dashboard/errores"
               className={(props) => `${navLinkClass(props)} shrink-0`}
             >
-              Historial
+              Errores
             </NavLink>
           </nav>
           <div className="shrink-0 border-t border-stone-100 p-3">
